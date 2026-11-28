@@ -3,7 +3,8 @@ import NotificationBell from './shared/NotificationBell';
 import { Link, NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { Menu, X, User, LogOut, ChevronDown, Building2, BedDouble, CalendarDays, Heart, Wallet, Award, Crown, LayoutDashboard, LogIn, UserPlus } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
-import { businessApi, getMyWallet, getMyRewards } from '../services/api';
+import { businessApi, getMyWallet, getMyRewards, getMyMembership } from '../services/api';
+import YourZivoPlus from './home/YourZivoPlus';
 import { FOR_BUSINESS } from '../constants/forBusiness';
 import Logo from './brand/Logo';
 
@@ -17,7 +18,8 @@ import Logo from './brand/Logo';
  * Membership are on the home page and in the footer.
  * Signed in: Hotels, My Bookings, Saved, Zivo Cash (live balance), Zivo Rewards (live tier and
  * points), the person's own company / agency portal if they belong to one, and "Hi, Name" (menu:
- * My account, Membership, their company / agency accounts if any, Log out). Below 1280 px the menu button
+ * My account, Membership, "Your ZivoPlus" (Zivo Cash, Zivo Rewards and membership at a glance), their
+ * company / agency accounts if any, Log out). Below 1280 px the menu button
  * opens the same items. The logo is unchanged.
  */
 const [BUSINESS, PARTNER_HUB, LIST_PROPERTY] = FOR_BUSINESS;
@@ -62,7 +64,7 @@ const MenuButton = ({ id, label, children }) => {
         {label}
         <ChevronDown size={16} className={`transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
-      {open && <div id={id} className="absolute right-0 top-full mt-3 w-72 bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden py-2">{children}</div>}
+      {open && <div id={id} className="absolute right-0 top-full mt-3 w-80 bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden py-2">{children}</div>}
     </div>
   );
 };
@@ -85,16 +87,16 @@ const NavItem = ({ to, Icon, title, sub, red = false, first = false }) => (
   </NavLink>
 );
 
-/** Zivo Cash balance and Zivo Rewards for a signed-in guest (the small lines under the items). */
+/** Zivo Cash balance, Zivo Rewards and membership for a signed-in guest (the lines under the items and the account menu). */
 const useGuestSummary = (enabled) => {
   const [s, setS] = useState({});
   const location = useLocation();
   useEffect(() => {
     if (!enabled) { setS({}); return undefined; }
     let live = true;
-    Promise.allSettled([getMyWallet(), getMyRewards()]).then(([w, r]) => {
+    Promise.allSettled([getMyWallet(), getMyRewards(), getMyMembership()]).then(([w, r, m]) => {
       if (!live) return;
-      setS({ balance: w.status === 'fulfilled' ? w.value?.balance : undefined, rewards: r.status === 'fulfilled' ? r.value : undefined });
+      setS({ balance: w.status === 'fulfilled' ? w.value?.balance : undefined, rewards: r.status === 'fulfilled' ? r.value : undefined, membership: m.status === 'fulfilled' ? m.value?.current : undefined });
     });
     return () => { live = false; };
   }, [enabled, location.pathname]);
@@ -155,6 +157,7 @@ const Header = () => {
                   <MenuButton id="account-menu" label={`Hi, ${user?.name?.split(' ')[0] || 'there'}`}>
                     <Link to="/account" className={menuItem}><User size={17} className="text-navy-700" aria-hidden="true" /> My account</Link>
                     <Link to="/membership" className={menuItem}><Crown size={17} className="text-navy-700" aria-hidden="true" /> Membership</Link>
+                    {guest && <YourZivoPlus summary={summary} className="border-t border-gray-100 mt-1 pb-1" />}
                     {!guest && <Link to="/my-bookings" className={menuItem}><CalendarDays size={17} className="text-navy-700" aria-hidden="true" /> My Bookings</Link>}
                     {myPortals.length > 0 && <>
                       <p className="px-4 pt-3 pb-1 text-xs font-bold uppercase tracking-wider text-gray-500">Your accounts</p>
@@ -204,6 +207,7 @@ const Header = () => {
             ))}
             {isAuthenticated && <NavLink to="/account" className="px-2 py-3 rounded-lg text-base font-medium text-gray-700 hover:bg-gray-50">My account</NavLink>}
             {isAuthenticated && <NavLink to="/membership" className="px-2 py-3 rounded-lg text-base font-medium text-gray-700 hover:bg-gray-50">Membership</NavLink>}
+            {guest && <YourZivoPlus summary={summary} LinkAs={NavLink} className="-mx-2 border-t border-gray-100 mt-1" />}
             <Link to="/help" className="px-2 py-3 rounded-lg text-base font-medium text-gray-700 hover:bg-gray-50">Help</Link>
             {myPortals.length > 0 && (
               <>
