@@ -98,7 +98,7 @@ const BusinessDetailsFields = ({ kind, f, set, requireGstin = false }) => {
           </select>
         </label>
         {agent && (
-          <label className={label}>How you'd like to sell
+          <label className={label}>How you&apos;d like to sell
             <select className={input} value={prof.pricingPreference || ''} onChange={(e) => set('businessProfile', { ...prof, pricingPreference: e.target.value })}>{PRICING_PREFERENCES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
           </label>
         )}

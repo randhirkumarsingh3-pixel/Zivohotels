@@ -19,7 +19,7 @@ const BankFields = ({ b, set, lookup }) => {
   const mismatch = b.confirmAccountNumber && b.accountNumber !== b.confirmAccountNumber;
   return (
     <div className="grid gap-4 sm:grid-cols-2">
-      <label className={`${label} sm:col-span-2`}>Account holder name <span className="font-normal text-gray-500">(as the bank has it; the business's own account)</span>
+      <label className={`${label} sm:col-span-2`}>Account holder name <span className="font-normal text-gray-500">(as the bank has it; the business&apos;s own account)</span>
         <input className={input} value={b.holderName || ''} onChange={(e) => set('holderName', e.target.value)} required />
       </label>
       <label className={label}>Account number
