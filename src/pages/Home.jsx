@@ -11,7 +11,6 @@ import WhyZivo from '../components/home/WhyZivo';
 import GuestReviews from '../components/home/GuestReviews';
 import RewardsMembership from '../components/home/RewardsMembership';
 import PartnerPanels from '../components/home/PartnerPanels';
-import YourZivoPlus from '../components/home/YourZivoPlus';
 import HomeFaq from '../components/home/HomeFaq';
 import ExploreLinks from '../components/home/ExploreLinks';
 import { getRecommendations, getHomeFeed } from '../services/api';
@@ -100,7 +99,6 @@ const Home = () => {
         </div>
       </section>
 
-      {isAuthenticated && user?.role === 'CUSTOMER' && <YourZivoPlus name={user?.name?.split(' ')[0]} />}
       <MemberBanner signup={feed?.signup} membership={feed?.membership} isAuthenticated={isAuthenticated} role={user?.role} />
       <OffersCarousel offers={feed?.offers} />
 
