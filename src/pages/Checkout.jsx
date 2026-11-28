@@ -210,7 +210,6 @@ const Checkout = () => {
   const pointsOff = preview?.loyaltyDiscountAmount || 0;
   const taxes = preview?.taxAmount || 0;
   const taxPercentage = preview?.taxPercentage;
-  const pricingSource = preview?.pricingType;
 
   // ZivoPlus's service fee (when on): its own charge, paid online with the booking
   const serviceFee = preview?.serviceFee?.amount || 0;
@@ -460,8 +459,32 @@ const Checkout = () => {
     );
   }
 
+  const inputCls = 'w-full px-3.5 py-2.5 border border-gray-300 rounded-lg text-sm font-medium text-gray-900 bg-white focus:ring-2 focus:ring-navy-500 focus:border-navy-500 outline-none';
+  const labelCls = 'block text-sm font-semibold text-gray-800 mb-1';
+  const nightsCount = Math.max(1, Math.round((new Date(searchParams.checkOut) - new Date(searchParams.checkIn)) / 86400000));
+  const dayLabel = (d) => new Date(d).toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
+  const heroPhoto = selectedHotel.media?.[0]?.url || selectedHotel.image;
+  const savings = promotionOff + prepaidOff + (member?.hotelDiscount || 0) + (member?.zivoDiscount || 0) + pointsOff;
+  const payLabel = fetchingPreview ? 'Calculating…' : paymentType === 'PAY_AT_HOTEL' ? 'Reserve now, pay later' : payOnline <= 0 ? `Pay ₹${Math.round(walletUse).toLocaleString('en-IN')} with Zivo Cash` : `Pay ₹${Math.round(payOnline).toLocaleString('en-IN')} securely${walletUse > 0 ? ` + ₹${Math.round(walletUse).toLocaleString('en-IN')} Zivo Cash` : ''}`;
+  const payDisabled = loading || (countdown && countdown.expired) || fetchingPreview || !preview;
+  const Line = ({ label, value, tone = 'normal', icon: Icon }) => (
+    <div className={`flex justify-between gap-3 text-sm ${tone === 'save' ? 'text-green-700 font-semibold' : tone === 'member' ? 'text-amber-800 font-semibold' : 'text-gray-600'}`}>
+      <span className="flex items-center gap-1.5 min-w-0">{Icon && <Icon size={14} className="shrink-0" aria-hidden="true" />}<span className="truncate">{label}</span></span>
+      <span className={`tabular-nums shrink-0 ${tone === 'normal' ? 'text-gray-900' : ''}`}>{value}</span>
+    </div>
+  );
+  const Step = ({ n, title, sub, children }) => (
+    <section className="bg-white rounded-2xl border border-gray-200 shadow-sm" aria-labelledby={`step-${n}`}>
+      <div className="px-5 md:px-7 py-4 border-b border-gray-100 flex items-center gap-3">
+        <span className="w-8 h-8 rounded-full bg-navy-800 text-white flex items-center justify-center text-sm font-bold shrink-0">{n}</span>
+        <div><h2 id={`step-${n}`} className="text-lg font-bold text-gray-900">{title}</h2>{sub && <p className="text-xs text-gray-500">{sub}</p>}</div>
+      </div>
+      <div className="p-5 md:p-7">{children}</div>
+    </section>
+  );
+
   return (
-    <div className="pt-24 pb-20 bg-[#fcfcfd] min-h-screen">
+    <div className="pt-20 pb-20 bg-gray-50 min-h-screen">
       {loading && (
         <div className="fixed inset-0 z-[100] bg-white/80 backdrop-blur-sm flex flex-col items-center justify-center">
           <div className="w-16 h-16 border-4 border-brand-700 border-t-transparent rounded-full animate-spin mb-4" />
@@ -470,23 +493,23 @@ const Checkout = () => {
         </div>
       )}
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <header className="mb-10">
-          <button
-            type="button"
-            onClick={() => {
-              const q = new URLSearchParams({ checkin: searchParams.checkIn || '', checkout: searchParams.checkOut || '', ...occParams(stayRooms.map((r) => ({ adults: r.adults, children: r.children || 0 }))) });
-              navigate(hotelPath(selectedHotel, q));
-            }}
-            className="mb-4 inline-flex items-center gap-2 text-sm font-bold text-gray-600 hover:text-brand-700"
-          >
-            <ArrowLeft size={16} /> Change room or meal plan
-          </button>
-          <div className="flex items-center gap-2 text-brand-700 font-bold text-sm uppercase tracking-widest mb-2">
-            <Lock size={14} /> Secure payment
+      {/* Steps bar */}
+      <div className="bg-white border-b border-gray-200">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div>
+            <button
+              type="button"
+              onClick={() => {
+                const q = new URLSearchParams({ checkin: searchParams.checkIn || '', checkout: searchParams.checkOut || '', ...occParams(stayRooms.map((r) => ({ adults: r.adults, children: r.children || 0 }))) });
+                navigate(hotelPath(selectedHotel, q));
+              }}
+              className="inline-flex items-center gap-1.5 text-sm font-semibold text-navy-700 hover:text-navy-900"
+            >
+              <ArrowLeft size={16} /> Change room or meal plan
+            </button>
+            <h1 className="mt-1 text-2xl md:text-3xl font-bold text-navy-900">Confirm and pay</h1>
           </div>
-          <h1 className="text-3xl md:text-4xl font-bold text-navy-900">Confirm and pay</h1>
-          <ol className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" aria-label="Booking steps">
+          <ol className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm" aria-label="Booking steps">
             {[['Choose room', true], ['Your details & payment', 'current'], ['Confirmation', false]].map(([label, state], i) => (
               <li key={label} className="flex items-center gap-2" aria-current={state === 'current' ? 'step' : undefined}>
                 <span className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${state === true ? 'bg-green-700 text-white' : state === 'current' ? 'bg-navy-800 text-white' : 'bg-gray-200 text-gray-600'}`}>{state === true ? '✓' : i + 1}</span>
@@ -495,76 +518,63 @@ const Checkout = () => {
               </li>
             ))}
           </ol>
-        </header>
+        </div>
+      </div>
 
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6">
         {previewError && !fetchingPreview && (
-          <div role="alert" className="mb-6 p-4 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm font-medium">
+          <div role="alert" className="mb-5 p-4 bg-red-50 border border-red-200 text-red-700 rounded-xl text-sm font-medium">
             We couldn&apos;t price this stay: {previewError}
           </div>
         )}
         {error && (
-          <div className="mb-8 flex items-center gap-4 bg-red-50 border-l-4 border-red-500 text-red-900 p-5 rounded-r-xl shadow-sm animate-shake">
-            <AlertTriangle className="text-red-500 shrink-0" size={24} />
-            <span className="font-semibold">{error}</span>
+          <div role="alert" className="mb-5 flex items-center gap-3 bg-red-50 border border-red-200 text-red-900 p-4 rounded-xl">
+            <AlertTriangle className="text-red-500 shrink-0" size={20} />
+            <span className="font-semibold text-sm">{error}</span>
           </div>
         )}
 
-        <div className="flex flex-col lg:flex-row gap-10">
-          <div className="flex-1 space-y-8">
-            {/* Step 1: Guest Information */}
-            <section className="bg-white p-8 rounded-3xl shadow-sm border border-gray-100">
-              <div className="flex items-center gap-4 mb-8">
-                <div className="w-12 h-12 bg-gray-900 text-white rounded-2xl flex items-center justify-center font-black text-xl">1</div>
-                <h2 className="text-2xl font-black text-gray-900">Guest Information</h2>
-              </div>
-
+        <div className="grid lg:grid-cols-[1fr_400px] gap-6 items-start">
+          <div className="space-y-5 min-w-0">
+            {/* 1. Guest details */}
+            <Step n={1} title="Guest details" sub="The hotel checks you in under this name and contacts you on this number.">
               {user && (
-                <div className="grid grid-cols-2 gap-3 mb-6" role="radiogroup" aria-label="Who is travelling?">
+                <div className="grid grid-cols-2 gap-3 mb-5" role="radiogroup" aria-label="Who is travelling?">
                   {[
                     { id: 'self', title: "I'm the guest", desc: 'Use my profile details' },
                     { id: 'other', title: 'Someone else', desc: "Enter the guest's details" },
                   ].map(opt => (
                     <button key={opt.id} type="button" role="radio" aria-checked={travellerType === opt.id}
                       onClick={() => chooseTraveller(opt.id)}
-                      className={`text-left p-4 rounded-2xl border-2 transition-all ${travellerType === opt.id ? 'border-brand-700 bg-brand-50/40' : 'border-gray-100 hover:border-gray-200'}`}>
-                      <p className="font-black text-gray-900 text-sm">{opt.title}</p>
+                      className={`text-left p-3.5 rounded-xl border-2 transition-colors ${travellerType === opt.id ? 'border-navy-700 bg-navy-50/60' : 'border-gray-200 hover:border-gray-300'}`}>
+                      <p className="font-bold text-gray-900 text-sm">{opt.title}</p>
                       <p className="text-xs text-gray-500">{opt.desc}</p>
                     </button>
                   ))}
                 </div>
               )}
               {user && travellerType === 'self' && !form.phone && (
-                <p className="text-xs text-amber-700 mb-4">Your profile has no phone number. Add it below so the hotel can reach you.</p>
+                <p className="text-xs text-amber-800 bg-amber-50 rounded-lg px-3 py-2 mb-4">Your profile has no phone number. Add it below so the hotel can reach you.</p>
               )}
-              
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="relative group">
-                  <User className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-brand-700 transition-colors" size={18} />
-                  <input required type="text" name="firstName" value={form.firstName} onChange={handleForm}
-                    className="w-full bg-gray-50 border-transparent border-b-2 border-b-gray-200 rounded-t-xl px-12 py-4 focus:bg-white focus:border-b-brand-700 outline-none transition-all font-medium" placeholder="First Name" />
-                </div>
-                <div className="relative group">
-                  <User className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-brand-700 transition-colors" size={18} />
-                  <input required type="text" name="lastName" value={form.lastName} onChange={handleForm}
-                    className="w-full bg-gray-50 border-transparent border-b-2 border-b-gray-200 rounded-t-xl px-12 py-4 focus:bg-white focus:border-b-brand-700 outline-none transition-all font-medium" placeholder="Last Name" />
-                </div>
-                <div className="relative group md:col-span-2">
-                  <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-brand-700 transition-colors" size={18} />
-                  <input required type="email" name="email" value={form.email} onChange={handleForm}
-                    className="w-full bg-gray-50 border-transparent border-b-2 border-b-gray-200 rounded-t-xl px-12 py-4 focus:bg-white focus:border-b-brand-700 outline-none transition-all font-medium" placeholder="Email Address" />
-                </div>
-                <div className="relative group md:col-span-2">
-                  <Phone className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-brand-700 transition-colors" size={18} />
-                  <input required type="tel" name="phone" value={form.phone} onChange={handleForm}
-                    className="w-full bg-gray-50 border-transparent border-b-2 border-b-gray-200 rounded-t-xl px-12 py-4 focus:bg-white focus:border-b-brand-700 outline-none transition-all font-medium" placeholder="Phone Number" />
-                </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div><label htmlFor="co-first" className={labelCls}>First name</label>
+                  <div className="relative"><User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} aria-hidden="true" />
+                    <input id="co-first" required type="text" name="firstName" value={form.firstName} onChange={handleForm} autoComplete="given-name" className={`${inputCls} pl-9`} /></div></div>
+                <div><label htmlFor="co-last" className={labelCls}>Last name</label>
+                  <input id="co-last" required type="text" name="lastName" value={form.lastName} onChange={handleForm} autoComplete="family-name" className={inputCls} /></div>
+                <div><label htmlFor="co-email" className={labelCls}>Email <span className="font-normal text-gray-500">(voucher goes here)</span></label>
+                  <div className="relative"><Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} aria-hidden="true" />
+                    <input id="co-email" required type="email" name="email" value={form.email} onChange={handleForm} autoComplete="email" className={`${inputCls} pl-9`} /></div></div>
+                <div><label htmlFor="co-phone" className={labelCls}>Mobile number</label>
+                  <div className="relative"><Phone className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} aria-hidden="true" />
+                    <input id="co-phone" required type="tel" name="phone" value={form.phone} onChange={handleForm} autoComplete="tel" className={`${inputCls} pl-9`} /></div></div>
               </div>
 
               {/* Several rooms: the lead guest of each (the hotel checks each room in under this name) */}
               {multiRoom && (
-                <fieldset className="mt-8">
-                  <legend className="text-base font-black text-gray-900">Lead guest for each room</legend>
-                  <p className="text-xs text-gray-500 mt-1 mb-4">The hotel checks each room in under this name; the lead guest must be 18 or older. Room 1 is you unless you change it.</p>
+                <fieldset className="mt-6">
+                  <legend className="text-sm font-bold text-gray-900">Lead guest for each room</legend>
+                  <p className="text-xs text-gray-500 mt-0.5 mb-3">The hotel checks each room in under this name; the lead guest must be 18 or older.</p>
                   <div className="space-y-3">
                     {stayRooms.map((r, i) => (
                       <div key={i} className="grid grid-cols-1 md:grid-cols-[11rem_1fr] gap-2 md:items-center">
@@ -573,8 +583,7 @@ const Checkout = () => {
                           <span className="block text-xs text-gray-500">{r.roomType?.name} · {roomGuestsLabel(r)}</span>
                         </label>
                         <input id={`room-guest-${i}`} type="text" required value={leadGuest(i)} onChange={(e) => setLeadGuest(i, e.target.value)}
-                          placeholder="Lead guest's full name" autoComplete="off" maxLength={120}
-                          className="w-full bg-gray-50 border-b-2 border-b-gray-200 rounded-t-xl px-4 py-3 focus:bg-white focus:border-b-brand-700 outline-none font-medium" />
+                          placeholder="Lead guest's full name" autoComplete="off" maxLength={120} className={inputCls} />
                       </div>
                     ))}
                   </div>
@@ -582,325 +591,215 @@ const Checkout = () => {
               )}
 
               {/* Optional: GST invoice in a company's name */}
-              <label className="mt-6 flex items-center gap-3 cursor-pointer select-none">
-                <input type="checkbox" checked={withCompany} onChange={e => setWithCompany(e.target.checked)} className="w-4 h-4 accent-brand-700" />
-                <span className="text-sm font-bold text-gray-800 flex items-center gap-2"><Briefcase size={16} className="text-gray-500" /> Add company / GST details <span className="font-medium text-gray-400">(optional)</span></span>
-              </label>
-              {withCompany && (
-                <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-                  <input type="text" name="name" value={company.name} onChange={handleCompany} placeholder="Company name"
-                    className="w-full bg-gray-50 border-b-2 border-b-gray-200 rounded-t-xl px-4 py-3 focus:bg-white focus:border-b-brand-700 outline-none font-medium" />
-                  <input type="text" name="gstin" value={company.gstin} onChange={handleCompany} placeholder="GSTIN (15 characters)" maxLength={15}
-                    className="w-full bg-gray-50 border-b-2 border-b-gray-200 rounded-t-xl px-4 py-3 focus:bg-white focus:border-b-brand-700 outline-none font-medium uppercase" />
-                  <input type="text" name="address" value={company.address} onChange={handleCompany} placeholder="Company address (as registered for GST)"
-                    className="md:col-span-2 w-full bg-gray-50 border-b-2 border-b-gray-200 rounded-t-xl px-4 py-3 focus:bg-white focus:border-b-brand-700 outline-none font-medium" />
-                  <p className="md:col-span-2 text-xs text-gray-500">The property issues the tax invoice in this company&apos;s name and GSTIN.</p>
-                </div>
-              )}
+              <div className="mt-6 rounded-xl border border-gray-200 p-4">
+                <label className="flex items-center gap-3 cursor-pointer select-none">
+                  <input type="checkbox" checked={withCompany} onChange={e => setWithCompany(e.target.checked)} className="w-4 h-4 accent-navy-700" />
+                  <span className="text-sm font-semibold text-gray-800 flex items-center gap-2"><Briefcase size={16} className="text-gray-500" /> GST invoice in a company&apos;s name <span className="font-normal text-gray-500">(optional)</span></span>
+                </label>
+                {withCompany && (
+                  <div className="mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <div><label htmlFor="co-cname" className={labelCls}>Company name</label><input id="co-cname" type="text" name="name" value={company.name} onChange={handleCompany} className={inputCls} /></div>
+                    <div><label htmlFor="co-gstin" className={labelCls}>GSTIN</label><input id="co-gstin" type="text" name="gstin" value={company.gstin} onChange={handleCompany} maxLength={15} className={`${inputCls} uppercase`} placeholder="15 characters" /></div>
+                    <div className="md:col-span-2"><label htmlFor="co-caddr" className={labelCls}>Company address (as registered for GST)</label><input id="co-caddr" type="text" name="address" value={company.address} onChange={handleCompany} className={inputCls} /></div>
+                    <p className="md:col-span-2 text-xs text-gray-500">The property issues the tax invoice in this company&apos;s name and GSTIN.</p>
+                  </div>
+                )}
+              </div>
               {needsBilling && (
-                <fieldset className="mt-6">
-                  <legend className="text-sm font-bold text-gray-800">Billing address <span className="font-medium text-gray-500">(GST needs it on invoices of ₹{Number(billingFrom).toLocaleString('en-IN')} or more)</span></legend>
-                  <div className="mt-3 grid grid-cols-1 md:grid-cols-[1fr_220px] gap-4">
-                    <input type="text" aria-label="Billing address" value={billing.address} onChange={(e) => setBilling({ ...billing, address: e.target.value })} placeholder="House / flat, street, city, PIN code" maxLength={300} autoComplete="street-address"
-                      className="w-full bg-gray-50 border-b-2 border-b-gray-200 rounded-t-xl px-4 py-3 focus:bg-white focus:border-b-brand-700 outline-none font-medium" />
-                    <select aria-label="State" value={billing.stateCode} onChange={(e) => setBilling({ ...billing, stateCode: e.target.value })}
-                      className="w-full bg-gray-50 border-b-2 border-b-gray-200 rounded-t-xl px-4 py-3 focus:bg-white focus:border-b-brand-700 outline-none font-medium">
+                <fieldset className="mt-5">
+                  <legend className="text-sm font-bold text-gray-800">Billing address <span className="font-normal text-gray-500">(GST needs it on invoices of ₹{Number(billingFrom).toLocaleString('en-IN')} or more)</span></legend>
+                  <div className="mt-2 grid grid-cols-1 md:grid-cols-[1fr_220px] gap-4">
+                    <input type="text" aria-label="Billing address" value={billing.address} onChange={(e) => setBilling({ ...billing, address: e.target.value })} placeholder="House / flat, street, city, PIN code" maxLength={300} autoComplete="street-address" className={inputCls} />
+                    <select aria-label="State" value={billing.stateCode} onChange={(e) => setBilling({ ...billing, stateCode: e.target.value })} className={inputCls}>
                       <option value="">State</option>
                       {GST_STATES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
                     </select>
                   </div>
                 </fieldset>
               )}
-            </section>
+            </Step>
 
-            {/* Step 2: Payment option */}
-            <section className="bg-white p-8 rounded-3xl shadow-sm border border-gray-100">
-              <div className="flex items-center gap-4 mb-8">
-                <div className="w-12 h-12 bg-gray-900 text-white rounded-2xl flex items-center justify-center font-black text-xl">2</div>
-                <h2 className="text-2xl font-bold text-navy-900">How would you like to pay?</h2>
-              </div>
-              
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4" role="radiogroup" aria-label="Payment option">
+            {/* 2. How to pay */}
+            <Step n={2} title="How would you like to pay?" sub="Prices include GST. You see the exact amount before paying.">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3" role="radiogroup" aria-label="Payment option">
                 {[
-                  { id: 'PREPAID', label: 'Pay now', desc: `Lowest price: ${config.prepaidDiscountPercent}% off`, icon: <CreditCard />, tag: `Save ${config.prepaidDiscountPercent}%` },
-                  { id: 'PARTIAL', label: `Pay ${config.partialPaymentPercent}% now`, desc: 'Rest at the hotel', icon: <PieChart /> },
-                  // Reserve now, pay later: tentative until paid online by the deadline
-                  ...(config.payLater?.enabled === false ? [] : [{ id: 'PAY_AT_HOTEL', label: 'Reserve now, pay later', desc: payLaterBy ? `Pay online by ${deadlineLabel(payLaterBy)}, or the booking is cancelled` : 'Not available: check-in is too close', icon: <Building />, disabled: !payLaterBy }])
+                  { id: 'PREPAID', label: 'Pay now', desc: `Lowest price: ${config.prepaidDiscountPercent}% off`, icon: <CreditCard size={18} />, tag: `Save ${config.prepaidDiscountPercent}%` },
+                  { id: 'PARTIAL', label: `Pay ${config.partialPaymentPercent}% now`, desc: 'Rest at the hotel', icon: <PieChart size={18} /> },
+                  ...(config.payLater?.enabled === false ? [] : [{ id: 'PAY_AT_HOTEL', label: 'Reserve now, pay later', desc: payLaterBy ? `Pay online by ${deadlineLabel(payLaterBy)}, or the booking is cancelled` : 'Not available: check-in is too close', icon: <Building size={18} />, disabled: !payLaterBy }])
                 ].map((opt) => {
                   const on = paymentType === opt.id;
                   return (
-                    <button
-                      type="button"
-                      role="radio"
-                      aria-checked={on}
-                      key={opt.id}
-                      disabled={opt.disabled}
-                      onClick={() => setPaymentType(opt.id)}
-                      className={`relative text-left p-5 rounded-2xl border-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${on ? 'border-navy-700 bg-navy-50/60' : 'border-gray-200 hover:border-gray-300 bg-white'}`}
-                    >
-                      {opt.tag && <span className="absolute -top-3 right-4 bg-green-700 text-white text-xs font-bold px-2 py-0.5 rounded-full">{opt.tag}</span>}
-                      <div className={`mb-3 w-10 h-10 rounded-xl flex items-center justify-center ${on ? 'bg-navy-800 text-white' : 'bg-gray-100 text-gray-500'}`}>
-                        {opt.icon}
-                      </div>
-                      <p className="font-bold text-gray-900 text-sm leading-tight mb-1">{opt.label}</p>
-                      <p className="text-xs text-gray-600">{opt.desc}</p>
+                    <button type="button" role="radio" aria-checked={on} key={opt.id} disabled={opt.disabled} onClick={() => setPaymentType(opt.id)}
+                      className={`relative text-left p-4 rounded-xl border-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${on ? 'border-navy-700 bg-navy-50/60' : 'border-gray-200 hover:border-gray-300 bg-white'}`}>
+                      {opt.tag && <span className="absolute -top-2.5 right-3 bg-green-700 text-white text-xs font-bold px-2 py-0.5 rounded-full">{opt.tag}</span>}
+                      <span className="flex items-center gap-2">
+                        <span className={`w-8 h-8 rounded-lg flex items-center justify-center ${on ? 'bg-navy-800 text-white' : 'bg-gray-100 text-gray-500'}`}>{opt.icon}</span>
+                        <span className="font-bold text-gray-900 text-sm leading-tight">{opt.label}</span>
+                      </span>
+                      <span className="block mt-2 text-xs text-gray-600">{opt.desc}</span>
                       {on && preview && !fetchingPreview && (
-                        <p className="mt-3 pt-3 border-t border-navy-100 text-sm text-gray-900 tabular-nums">
+                        <span className="block mt-2 pt-2 border-t border-navy-100 text-sm text-gray-900 tabular-nums">
                           <strong>₹{Math.round(payableNow).toLocaleString('en-IN')}</strong> now
                           {grandTotal - payableNow > 0 && <span className="block text-xs text-gray-600">₹{Math.round(grandTotal - payableNow).toLocaleString('en-IN')} {opt.id === 'PAY_AT_HOTEL' ? `online by ${payLaterBy ? deadlineLabel(payLaterBy) : 'the deadline'}` : 'at the hotel'}</span>}
-                        </p>
+                        </span>
                       )}
                     </button>
                   );
                 })}
               </div>
-            </section>
+            </Step>
 
-            {/* Consent */}
-            <section className="p-4 bg-gray-100/50 rounded-2xl border border-gray-200/50">
-              <label className="flex items-start gap-3 cursor-pointer group">
-                <div className="relative mt-1">
-                  <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} className="sr-only" />
-                  <div className={`w-5 h-5 rounded border-2 transition-all flex items-center justify-center ${agreed ? 'bg-brand-700 border-brand-700' : 'bg-white border-gray-300 group-hover:border-brand-500'}`}>
-                    {agreed && <CheckCircle2 size={12} className="text-white" />}
-                  </div>
+            {/* 3. Offers, points and Zivo Cash */}
+            <Step n={3} title="Offers, points and Zivo Cash" sub="Everything you can use on this booking.">
+              <div className="space-y-4">
+                <div>
+                  <p className={labelCls}>Promo code</p>
+                  {promoCode && promoStatus?.ok ? (
+                    <div className="flex items-center justify-between rounded-lg bg-green-50 border border-green-200 px-3 py-2 text-sm">
+                      <span className="font-semibold text-green-800 flex items-center gap-1.5"><Tag size={15} /> {promoCode} applied</span>
+                      <button type="button" onClick={() => { setPromoCode(''); setPromoInput(''); }} className="font-semibold text-gray-600 hover:text-red-700">Remove</button>
+                    </div>
+                  ) : (
+                    <form onSubmit={(e) => { e.preventDefault(); setPromoCode(promoInput.trim().toUpperCase()); }} className="flex gap-2 max-w-md">
+                      <input aria-label="Promo code" value={promoInput} onChange={(e) => setPromoInput(e.target.value.toUpperCase())} placeholder="Enter a code" className={`${inputCls} uppercase font-mono`} />
+                      <button type="submit" disabled={!promoInput.trim() || fetchingPreview} className="px-4 py-2 rounded-lg text-sm font-bold bg-navy-800 text-white disabled:opacity-40">Apply</button>
+                    </form>
+                  )}
+                  {promoCode && promoStatus && !promoStatus.ok && <p role="alert" className="text-xs text-red-600 mt-1">{promoStatus.message}</p>}
+                  {promotionOff > 0 && promotion && !promoCode && <p className="text-xs text-green-700 mt-1 font-semibold">Offer applied automatically: {promotion.name}</p>}
                 </div>
-                <p className="text-xs text-gray-500 font-medium leading-relaxed">
-                  I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-navy-800 font-bold underline">Terms of Service</a>, <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-navy-800 font-bold underline">Privacy Policy</a> and the <a href="/help#cancellations" target="_blank" rel="noopener noreferrer" className="text-navy-800 font-bold underline">cancellation rules</a> for this booking, and confirm that {multiRoom ? 'the lead guest of each room is' : 'the guest checking in is'} 18 or older (guests aged 13–17 stay only with an adult).
-                </p>
-              </label>
-            </section>
 
-            <button 
-              onClick={handleCheckout}
-              disabled={loading || (countdown && countdown.expired) || fetchingPreview || !preview}
-              className="w-full bg-brand-700 hover:bg-brand-800 text-white font-black py-6 rounded-2xl shadow-xl shadow-brand-500/20 transition-all transform hover:-translate-y-1 active:scale-95 text-xl disabled:opacity-50 disabled:grayscale disabled:transform-none"
-            >
-              {fetchingPreview ? 'Calculating...' : paymentType === 'PAY_AT_HOTEL' ? 'Reserve now, pay later' : payOnline <= 0 ? `Pay ₹${walletUse.toLocaleString('en-IN')} with Zivo Cash` : `Secure Payment: ₹${payOnline.toLocaleString('en-IN')}${walletUse > 0 ? ` + ₹${walletUse.toLocaleString('en-IN')} Zivo Cash` : ''}`}
-            </button>
+                {rewards ? (
+                  <div className="rounded-xl border border-gray-200 p-4 space-y-2">
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="font-bold text-gray-900 flex items-center gap-1.5"><Award size={16} className="text-brand-600" /> Zivo Rewards · {rewards.tier?.name}</span>
+                      <span className="text-gray-500 text-xs">{rewards.available.toLocaleString('en-IN')} points available</span>
+                    </div>
+                    {rewards.maxPoints > 0 ? (
+                      <>
+                        <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                          <input type="checkbox" className="rounded border-gray-300" checked={usePoints > 0} onChange={(e) => setUsePoints(e.target.checked ? rewards.maxPoints : 0)} />
+                          Use my points (up to {rewards.maxPoints.toLocaleString('en-IN')} = ₹{Math.round(rewards.maxPoints * rewards.pointValue).toLocaleString('en-IN')})
+                        </label>
+                        {usePoints > 0 && (
+                          <div className="flex items-center gap-2">
+                            <input type="range" aria-label="Points to use" min={rewards.minRedeemPoints} max={rewards.maxPoints} step={1} value={Math.min(usePoints, rewards.maxPoints)} onChange={(e) => setUsePoints(Number(e.target.value))} className="flex-1 accent-brand-600" />
+                            <span className="text-xs font-bold text-gray-700 w-20 text-right">{Math.min(usePoints, rewards.maxPoints).toLocaleString('en-IN')} pts</span>
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      <p className="text-xs text-gray-500">{rewards.available > 0 ? `Use points from ${rewards.minRedeemPoints} points (up to ${rewards.maxRedeemPercent}% of the room price).` : 'Points from your stays can be used on future bookings.'}</p>
+                    )}
+                    {rewards.reason && <p role="alert" className="text-xs text-red-600">{rewards.reason}</p>}
+                    {rewards.earn > 0 && <p className="text-xs text-green-700 font-semibold">You&apos;ll earn {rewards.earn.toLocaleString('en-IN')} points after this stay</p>}
+                  </div>
+                ) : !user && (
+                  <p className="text-sm text-gray-600 rounded-xl bg-gray-50 p-3"><Award size={15} className="inline text-brand-600 mr-1 -mt-0.5" /> <a href="/login" className="font-semibold text-navy-800 underline">Sign in</a> to earn Zivo Rewards points and get member prices.</p>
+                )}
+
+                {walletBalance > 0 && paymentType !== 'PAY_AT_HOTEL' && (
+                  <label className="flex items-start gap-2 rounded-xl border border-gray-200 p-4 cursor-pointer">
+                    <input type="checkbox" className="mt-0.5 rounded border-gray-300" checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} />
+                    <span className="text-sm text-gray-700 flex-1">
+                      <span className="font-bold text-gray-900 flex items-center gap-1.5"><Wallet size={15} className="text-brand-600" /> Pay with Zivo Cash</span>
+                      <span className="text-xs text-gray-500">₹{walletBalance.toLocaleString('en-IN')} available{useWallet ? ` · ₹${walletUse.toLocaleString('en-IN')} will be used` : ''}</span>
+                    </span>
+                  </label>
+                )}
+
+                {member && !member.isPaid && (
+                  <a href="/membership" className="block text-sm text-amber-900 bg-amber-50 border border-amber-200 rounded-xl px-4 py-3">
+                    <Crown size={15} className="inline mr-1 -mt-0.5" />Extra savings, 2× points and longer free cancellation with Zivo Prime →
+                  </a>
+                )}
+              </div>
+            </Step>
+
+            {/* Consent and pay */}
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 md:p-7 space-y-4">
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input type="checkbox" checked={agreed} onChange={e => setAgreed(e.target.checked)} className="mt-0.5 w-4 h-4 accent-navy-700" />
+                <span className="text-sm text-gray-600 leading-relaxed">
+                  I agree to the <a href="/terms" target="_blank" rel="noopener noreferrer" className="text-navy-800 font-semibold underline">Terms of Service</a>, <a href="/privacy" target="_blank" rel="noopener noreferrer" className="text-navy-800 font-semibold underline">Privacy Policy</a> and the <a href="/help#cancellations" target="_blank" rel="noopener noreferrer" className="text-navy-800 font-semibold underline">cancellation rules</a> for this booking, and confirm that {multiRoom ? 'the lead guest of each room is' : 'the guest checking in is'} 18 or older (guests aged 13–17 stay only with an adult).
+                </span>
+              </label>
+              <button onClick={handleCheckout} disabled={payDisabled}
+                className="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-4 rounded-xl shadow-lg shadow-brand-500/20 transition-colors text-lg disabled:opacity-50 inline-flex items-center justify-center gap-2">
+                <Lock size={18} aria-hidden="true" /> {payLabel}
+              </button>
+              <p className="text-xs text-gray-500 flex items-center justify-center gap-1.5"><ShieldCheck size={14} className="text-green-700" /> Payments are processed securely by Razorpay. ZivoPlus never stores your card details.</p>
+            </div>
           </div>
 
-          {/* Checkout Ledger */}
-          <aside className="w-full lg:w-[420px]">
-            <div className="bg-white rounded-3xl shadow-xl shadow-gray-200/50 border border-gray-100 overflow-hidden sticky top-24">
-              <div className="p-8 bg-gray-900 text-white">
-                <div className="flex justify-between items-start mb-6">
-                  <div className="w-16 h-16 rounded-2xl overflow-hidden bg-white/10 border border-white/10">
-                    {(selectedHotel.media?.[0]?.url || selectedHotel.image) ? (
-                      <img src={getImageUrl(selectedHotel.media?.[0]?.url || selectedHotel.image, 800)} alt={selectedHotel.name}
-                        onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                        className="w-full h-full object-cover opacity-80" />
-                    ) : <Building className="w-full h-full p-4 text-white/40" />}
-                  </div>
-                  {countdown && (
-                    <div className={`px-4 py-2 rounded-xl flex items-center gap-2 border ${countdown.expired ? 'bg-red-500/20 border-red-500 text-red-100' : 'bg-white/10 border-white/20 text-white'}`}>
-                      <Clock size={16} className={!countdown.expired ? 'animate-pulse' : ''} />
-                      <span className="font-black font-mono text-sm">{countdown.display}</span>
-                    </div>
-                  )}
+          {/* Booking summary */}
+          <aside className="order-first lg:order-none lg:sticky lg:top-24" aria-label="Booking summary">
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-lg shadow-gray-200/60 overflow-hidden">
+              <div className="relative h-36 bg-navy-900">
+                {heroPhoto && <img src={getImageUrl(heroPhoto, 800)} alt="" onError={(e) => { e.currentTarget.style.display = 'none'; }} className="absolute inset-0 w-full h-full object-cover opacity-60" />}
+                <div className="absolute inset-0 bg-gradient-to-t from-navy-950 via-navy-950/40 to-transparent" />
+                {countdown && (
+                  <span className={`absolute top-3 right-3 px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 ${countdown.expired ? 'bg-red-600 text-white' : 'bg-white/90 text-navy-900'}`}>
+                    <Clock size={13} aria-hidden="true" /> {countdown.expired ? 'Price hold ended' : `Held for ${countdown.display}`}
+                  </span>
+                )}
+                <div className="absolute bottom-3 left-4 right-4 text-white">
+                  <p className="text-lg font-bold leading-tight truncate">{selectedHotel.name}</p>
+                  <p className="text-sm text-white/80 flex items-center gap-1"><Building size={13} aria-hidden="true" /> {selectedHotel.city}</p>
                 </div>
-                <h3 className="text-2xl font-black truncate">{selectedHotel.name}</h3>
-                <p className="text-white/50 text-sm font-medium flex items-center gap-1 mt-1">
-                  <Building size={14} /> {selectedHotel.city}
-                </p>
               </div>
 
-              <div className="p-8 space-y-6">
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100">
-                    <p className="text-xs text-gray-400 font-black uppercase mb-1 flex items-center gap-1">
-                      <CalendarDays size={10} /> Check-in
-                    </p>
-                    <p className="font-bold text-gray-900 text-sm">{new Date(searchParams.checkIn).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}</p>
-                  </div>
-                  <div className="bg-gray-50 p-4 rounded-2xl border border-gray-100">
-                    <p className="text-xs text-gray-400 font-black uppercase mb-1 flex items-center gap-1">
-                      <CalendarDays size={10} /> Check-out
-                    </p>
-                    <p className="font-bold text-gray-900 text-sm">{new Date(searchParams.checkOut).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}</p>
-                  </div>
+              <div className="p-5 space-y-4">
+                <div className="grid grid-cols-2 rounded-xl border border-gray-200 divide-x divide-gray-200">
+                  <div className="p-3"><p className="text-xs font-semibold text-gray-500 flex items-center gap-1"><CalendarDays size={12} aria-hidden="true" /> Check-in</p><p className="font-bold text-gray-900 text-sm mt-0.5">{dayLabel(searchParams.checkIn)}</p></div>
+                  <div className="p-3"><p className="text-xs font-semibold text-gray-500 flex items-center gap-1"><CalendarDays size={12} aria-hidden="true" /> Check-out</p><p className="font-bold text-gray-900 text-sm mt-0.5">{dayLabel(searchParams.checkOut)}</p></div>
                 </div>
-
-                <div className="space-y-4 py-2">
+                <p className="text-sm text-gray-700 flex items-center gap-2"><Users size={15} className="text-gray-400" aria-hidden="true" /> {nightsCount} night{nightsCount === 1 ? '' : 's'} · {stayRooms.length} room{stayRooms.length > 1 ? 's' : ''} · {stayTotals.adults + stayTotals.children} guest{stayTotals.adults + stayTotals.children === 1 ? '' : 's'}</p>
+                <ul className="space-y-2.5">
                   {stayRooms.map((r, i) => (
-                    <div key={i} className="flex items-center gap-3">
-                      <div className="w-8 h-8 bg-brand-50 rounded-lg flex items-center justify-center text-brand-700 shrink-0">
-                        <BedDouble size={16} />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-sm font-bold text-gray-900">{multiRoom && <span className="text-gray-500 font-semibold">Room {i + 1}: </span>}{r.roomType?.name}</p>
-                        <p className="text-xs text-gray-400 font-bold uppercase">{r.ratePlan?.name} · {roomGuestsLabel(r)}</p>
-                      </div>
-                      {multiRoom && preview?.roomsBreakdown?.[i] && <p className="text-sm font-semibold text-gray-900 tabular-nums">₹{Number(preview.roomsBreakdown[i].subtotal).toLocaleString('en-IN')}</p>}
-                    </div>
+                    <li key={i} className="flex items-start gap-3">
+                      <span className="w-8 h-8 bg-navy-50 rounded-lg flex items-center justify-center text-navy-800 shrink-0"><BedDouble size={16} aria-hidden="true" /></span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold text-gray-900">{multiRoom && <span className="text-gray-500">Room {i + 1}: </span>}{r.roomType?.name}</span>
+                        <span className="block text-xs text-gray-500">{r.ratePlan?.name} · {roomGuestsLabel(r)}</span>
+                      </span>
+                      {multiRoom && preview?.roomsBreakdown?.[i] && <span className="text-sm font-semibold text-gray-900 tabular-nums">₹{Number(preview.roomsBreakdown[i].subtotal).toLocaleString('en-IN')}</span>}
+                    </li>
                   ))}
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 bg-brand-50 rounded-lg flex items-center justify-center text-brand-700">
-                      <Users size={16} />
-                    </div>
-                    <p className="text-sm font-bold text-gray-900">{stayRooms.length} room{stayRooms.length > 1 ? 's' : ''}, {stayTotals.adults + stayTotals.children} guest{stayTotals.adults + stayTotals.children === 1 ? '' : 's'}</p>
-                  </div>
+                </ul>
+
+                <div className="pt-4 border-t border-dashed border-gray-200 space-y-2">
+                  <Line label={`Room${stayRooms.length > 1 ? 's' : ''} · ${nightsCount} night${nightsCount === 1 ? '' : 's'}`} value={`₹${roomPrice.toLocaleString('en-IN')}`} />
+                  {extraGuestCharges > 0 && <Line label="Extra guests" value={`₹${extraGuestCharges.toLocaleString('en-IN')}`} />}
+                  {extraBedCharges > 0 && <Line label="Extra beds" value={`₹${extraBedCharges.toLocaleString('en-IN')}`} />}
+                  {mealCharges > 0 && <Line label="Meals" value={`₹${mealCharges.toLocaleString('en-IN')}`} />}
+                  {promotionOff > 0 && promotion && <Line tone="save" icon={Tag} label={`${promotion.name}${promotion.code ? ` (${promotion.code})` : ''}`} value={`−₹${promotionOff.toLocaleString('en-IN')}`} />}
+                  {prepaidOff > 0 && <Line tone="save" icon={ShieldCheck} label="Pay-now saving" value={`−₹${prepaidOff.toLocaleString('en-IN')}`} />}
+                  {member?.hotelDiscount > 0 && <Line tone="member" icon={Crown} label={`Member price (${member.hotelMemberPercent}%)`} value={`−₹${member.hotelDiscount.toLocaleString('en-IN')}`} />}
+                  {member?.zivoDiscount > 0 && <Line tone="member" icon={Crown} label={`${member.plan} extra`} value={`−₹${member.zivoDiscount.toLocaleString('en-IN')}`} />}
+                  {pointsOff > 0 && <Line tone="save" icon={Award} label={`Zivo Rewards (${rewards.pointsApplied.toLocaleString('en-IN')} pts)`} value={`−₹${pointsOff.toLocaleString('en-IN')}`} />}
+                  <Line label={`GST${preview?.taxBreakdown?.length > 1 ? ` (${preview.taxBreakdown.map((t) => `${t.percentage}%`).join(' + ')})` : taxPercentage != null ? ` (${taxPercentage}%)` : ''}`} value={`₹${taxes.toLocaleString('en-IN')}`} />
+                  {serviceFee > 0 && <Line label={`ZivoPlus service fee (incl. ${preview.serviceFee.gstPct}% GST)`} value={`₹${serviceFee.toLocaleString('en-IN')}`} />}
+                  {member?.isPaid && member.freeCancelExtraHours > 0 && <p className="text-xs text-amber-800">{member.plan}: free cancellation {member.freeCancelExtraHours} hours longer than the hotel&apos;s policy{member.prioritySupport ? ' · priority support' : ''}</p>}
                 </div>
 
-                <div className="pt-6 border-t border-dashed border-gray-200 space-y-3">
-                  {pricingSource && (
-                    <div className="mb-2">
-                      <span className={`px-2 py-0.5 text-xs font-bold rounded ${pricingSource === 'OVERRIDE' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-600'}`}>
-                        {pricingSource === 'OVERRIDE' ? 'Override Applied' : 'Standard Pricing'}
-                      </span>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-gray-500 font-medium">
-                    <span>Room Price</span>
-                    <span className="text-gray-900">₹{roomPrice.toLocaleString()}</span>
+                <div className="pt-4 border-t border-gray-200">
+                  <div className="flex justify-between items-baseline">
+                    <span className="text-base font-bold text-gray-900">Total</span>
+                    <span className="text-2xl font-black text-navy-900 tabular-nums">₹{grandTotal.toLocaleString('en-IN')}</span>
                   </div>
-                  {extraGuestCharges > 0 && (
-                    <div className="flex justify-between text-gray-500 font-medium">
-                      <span>Extra Guest Charges</span>
-                      <span className="text-gray-900">₹{extraGuestCharges.toLocaleString()}</span>
+                  {savings > 0 && <p className="text-right text-xs font-semibold text-green-700">You save ₹{Math.round(savings).toLocaleString('en-IN')}</p>}
+                  {paymentType !== 'PREPAID' && preview && (
+                    <div className="mt-3 rounded-xl bg-navy-50 p-3 text-sm space-y-1">
+                      <div className="flex justify-between"><span className="text-gray-700">Pay now</span><span className="font-bold text-gray-900 tabular-nums">₹{Math.round(payableNow).toLocaleString('en-IN')}</span></div>
+                      <div className="flex justify-between text-gray-600"><span>{paymentType === 'PAY_AT_HOTEL' ? `Pay online by ${payLaterBy ? deadlineLabel(payLaterBy) : 'the deadline'}` : 'Pay at the hotel'}</span><span className="tabular-nums">₹{Math.round(grandTotal - payableNow).toLocaleString('en-IN')}</span></div>
                     </div>
                   )}
-                  {extraBedCharges > 0 && (
-                    <div className="flex justify-between text-gray-500 font-medium">
-                      <span>Extra Bed Charges</span>
-                      <span className="text-gray-900">₹{extraBedCharges.toLocaleString()}</span>
-                    </div>
-                  )}
-                  {mealCharges > 0 && (
-                    <div className="flex justify-between text-gray-500 font-medium">
-                      <span>Meal Charges</span>
-                      <span className="text-gray-900">₹{mealCharges.toLocaleString()}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-gray-800 font-bold border-t border-dashed border-gray-200 pt-2">
-                    <span>Stay Subtotal</span>
-                    <span>₹{rawSubtotal.toLocaleString()}</span>
-                  </div>
-                  {promotionOff > 0 && promotion && (
-                    <div className="flex justify-between text-green-700 font-bold text-sm bg-green-50 px-3 py-2 rounded-xl border border-green-100">
-                      <span className="flex items-center gap-1"><Tag size={14} /> {promotion.name}{promotion.code ? ` (${promotion.code})` : ''}</span>
-                      <span>-₹{promotionOff.toLocaleString()}</span>
-                    </div>
-                  )}
-                  {prepaidOff > 0 && (
-                    <div className="flex justify-between text-green-700 font-bold text-sm bg-green-50 px-3 py-2 rounded-xl border border-green-100">
-                      <span className="flex items-center gap-1"><ShieldCheck size={14} /> You save (Prepaid)</span>
-                      <span>-₹{prepaidOff.toLocaleString()}</span>
-                    </div>
-                  )}
-
-                  {member?.hotelDiscount > 0 && (
-                    <div className="flex justify-between text-amber-700 font-bold text-sm bg-amber-50 px-3 py-2 rounded-xl border border-amber-100">
-                      <span className="flex items-center gap-1"><Crown size={14} /> Member price ({member.hotelMemberPercent}%)</span>
-                      <span>-₹{member.hotelDiscount.toLocaleString()}</span>
-                    </div>
-                  )}
-                  {member?.zivoDiscount > 0 && (
-                    <div className="flex justify-between text-amber-700 font-bold text-sm bg-amber-50 px-3 py-2 rounded-xl border border-amber-100">
-                      <span className="flex items-center gap-1"><Crown size={14} /> {member.plan} extra</span>
-                      <span>-₹{member.zivoDiscount.toLocaleString()}</span>
-                    </div>
-                  )}
-                  {member && !member.isPaid && (
-                    <a href="/membership" className="block text-xs text-amber-800 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
-                      <Crown size={12} className="inline mr-1" />Get extra savings, 2× points and longer free cancellation with Zivo Prime →
-                    </a>
-                  )}
-                  {member?.isPaid && member.freeCancelExtraHours > 0 && (
-                    <p className="text-xs text-amber-800">{member.plan}: free cancellation {member.freeCancelExtraHours} hours longer than the hotel&apos;s policy{member.prioritySupport ? ' · priority support' : ''}</p>
-                  )}
-                  {pointsOff > 0 && (
-                    <div className="flex justify-between text-green-700 font-bold text-sm bg-green-50 px-3 py-2 rounded-xl border border-green-100">
-                      <span className="flex items-center gap-1"><Award size={14} /> Zivo Rewards ({rewards.pointsApplied.toLocaleString('en-IN')} pts)</span>
-                      <span>-₹{pointsOff.toLocaleString()}</span>
-                    </div>
-                  )}
-
-                  {/* Zivo Rewards */}
-                  {rewards && (
-                    <div className="rounded-xl border border-gray-200 p-3 space-y-2">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-gray-800 flex items-center gap-1"><Award size={14} className="text-brand-700" /> Zivo Rewards · {rewards.tier?.name}</span>
-                        <span className="text-gray-500">{rewards.available.toLocaleString('en-IN')} pts available</span>
-                      </div>
-                      {rewards.maxPoints > 0 ? (
-                        <>
-                          <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
-                            <input type="checkbox" className="rounded border-gray-300" checked={usePoints > 0}
-                              onChange={(e) => setUsePoints(e.target.checked ? rewards.maxPoints : 0)} />
-                            Use my points (up to {rewards.maxPoints.toLocaleString('en-IN')} = ₹{Math.round(rewards.maxPoints * rewards.pointValue).toLocaleString('en-IN')})
-                          </label>
-                          {usePoints > 0 && (
-                            <div className="flex items-center gap-2">
-                              <input type="range" aria-label="Points to use" min={rewards.minRedeemPoints} max={rewards.maxPoints} step={1}
-                                value={Math.min(usePoints, rewards.maxPoints)} onChange={(e) => setUsePoints(Number(e.target.value))} className="flex-1 accent-brand-600" />
-                              <span className="text-xs font-bold text-gray-700 w-20 text-right">{Math.min(usePoints, rewards.maxPoints).toLocaleString('en-IN')} pts</span>
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        <p className="text-xs text-gray-500">{rewards.available > 0 ? `Use points from ${rewards.minRedeemPoints} points (up to ${rewards.maxRedeemPercent}% of the room price).` : 'Points from your stays can be used on future bookings.'}</p>
-                      )}
-                      {rewards.reason && <p role="alert" className="text-xs text-red-600">{rewards.reason}</p>}
-                      {rewards.earn > 0 && <p className="text-xs text-green-700 font-semibold">You&apos;ll earn {rewards.earn.toLocaleString('en-IN')} points after this stay</p>}
-                    </div>
-                  )}
-
-                  {/* Zivo Cash */}
-                  {walletBalance > 0 && paymentType !== 'PAY_AT_HOTEL' && (
-                    <label className="flex items-start gap-2 rounded-xl border border-gray-200 p-3 cursor-pointer">
-                      <input type="checkbox" className="mt-0.5 rounded border-gray-300" checked={useWallet} onChange={(e) => setUseWallet(e.target.checked)} />
-                      <span className="text-sm text-gray-700 flex-1">
-                        <span className="font-bold text-gray-900 flex items-center gap-1"><Wallet size={14} className="text-brand-700" /> Pay with Zivo Cash</span>
-                        <span className="text-xs text-gray-500">₹{walletBalance.toLocaleString('en-IN')} available{useWallet ? ` · ₹${walletUse.toLocaleString('en-IN')} will be used` : ''}</span>
-                      </span>
-                    </label>
-                  )}
-
-                  {/* Promo code */}
-                  <div className="pt-1">
-                    {promoCode && promoStatus?.ok ? (
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-semibold text-green-700">Code {promoCode} applied</span>
-                        <button type="button" onClick={() => { setPromoCode(''); setPromoInput(''); }} className="font-semibold text-gray-500 hover:text-red-600">Remove</button>
-                      </div>
-                    ) : (
-                      <form onSubmit={(e) => { e.preventDefault(); setPromoCode(promoInput.trim().toUpperCase()); }} className="flex gap-2">
-                        <input aria-label="Promo code" value={promoInput} onChange={(e) => setPromoInput(e.target.value.toUpperCase())} placeholder="Promo code"
-                          className="flex-1 min-w-0 px-3 py-2 border border-gray-200 rounded-lg text-sm uppercase font-mono focus:ring-2 focus:ring-brand-500 outline-none" />
-                        <button type="submit" disabled={!promoInput.trim() || fetchingPreview} className="px-3 py-2 rounded-lg text-sm font-bold bg-gray-900 text-white disabled:opacity-40">Apply</button>
-                      </form>
-                    )}
-                    {promoCode && promoStatus && !promoStatus.ok && (
-                      <p role="alert" className="text-xs text-red-600 mt-1">{promoStatus.message}</p>
-                    )}
-                  </div>
-                  <div className="flex justify-between text-gray-500 font-medium">
-                    <span>GST{preview?.taxBreakdown?.length > 1 ? ` (${preview.taxBreakdown.map((t) => `${t.percentage}%`).join(" + ")})` : taxPercentage != null ? ` (${taxPercentage}%)` : ''}</span>
-                    <span className="text-gray-900">₹{taxes.toLocaleString()}</span>
-                  </div>
-                  {serviceFee > 0 && (
-                    <div className="flex justify-between text-gray-500 font-medium">
-                      <span>ZivoPlus service fee <span className="text-xs">(incl. {preview.serviceFee.gstPct}% GST)</span></span>
-                      <span className="text-gray-900">₹{serviceFee.toLocaleString()}</span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="pt-6 border-t border-gray-200">
-                  <div className="flex justify-between items-center">
-                    <span className="text-lg font-black text-gray-900 uppercase tracking-tighter">Grand Total</span>
-                    <span className="text-3xl font-black text-brand-700 tracking-tighter">₹{grandTotal.toLocaleString()}</span>
-                  </div>
-                  {paymentType === 'PARTIAL' && (
-                    <div className="mt-4 p-4 bg-navy-900 rounded-2xl text-white">
-                      <div className="flex justify-between items-center mb-1">
-                        <span className="text-xs font-bold opacity-60">Amount Payable Now</span>
-                        <span className="text-xl font-black">₹{payableNow.toLocaleString()}</span>
-                      </div>
-                      <p className="text-xs font-medium opacity-40 italic">Balance ₹{(grandTotal - payableNow).toLocaleString()} payable at reception.</p>
-                    </div>
-                  )}
+                  <button onClick={handleCheckout} disabled={payDisabled}
+                    className="hidden lg:inline-flex mt-4 w-full items-center justify-center gap-2 bg-brand-600 hover:bg-brand-700 text-white font-bold py-3.5 rounded-xl transition-colors disabled:opacity-50">
+                    <Lock size={16} aria-hidden="true" /> {payLabel}
+                  </button>
+                  {!agreed && <p className="hidden lg:block mt-2 text-xs text-gray-500 text-center">Tick the terms box on the left first.</p>}
                 </div>
               </div>
             </div>

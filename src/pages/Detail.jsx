@@ -394,6 +394,8 @@ const Detail = () => {
   );
 
   const photos = galleryPhotos(hotel);
+  // Shown on rooms that have no photos of their own (labelled "Hotel photo")
+  const hotelMainPhoto = ([...(hotel.media || [])].sort((a, b) => Number(Boolean(b.isPrimary)) - Number(Boolean(a.isPrimary)))[0] || {}).url || null;
   // Star category from onboarding (1-5, whole number); older listings hold a review score there
   const ratingNum = Number(hotel.rating) || 0;
   const stars = Number.isInteger(ratingNum) && ratingNum >= 1 && ratingNum <= 5 ? ratingNum : 0;
@@ -557,6 +559,7 @@ const Detail = () => {
                       selectedRatePlanId={selectedRoomType?.id === rt.id ? selectedRatePlan?.id : null}
                       tooSmallFor={fitsRoom(rt, occupancy[activeIdx]) ? null : { room: activeIdx + 1, guests: guestsIn(occupancy[activeIdx]), multi: multiRoom }}
                       onSelect={handleRoomSelect}
+                      fallbackPhoto={hotelMainPhoto}
                     />
                   ))}
                 </div>
